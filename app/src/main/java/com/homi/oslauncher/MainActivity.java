@@ -146,15 +146,28 @@ public class MainActivity extends Activity {
 
     private GradientDrawable rounded(int color, int radius) {
         GradientDrawable drawable = new GradientDrawable();
-        int surfaceColor = color;
-        if (wallpaperUri != null && color == cardColor) {
-            surfaceColor = Color.argb(166, Color.red(color), Color.green(color), Color.blue(color));
-        }
-        drawable.setColor(surfaceColor);
         drawable.setCornerRadius(dp(radius));
-        if (wallpaperUri != null) {
-            drawable.setStroke(dp(1), Color.argb(54, 255, 255, 255));
+        boolean light = prefs != null
+                && prefs.getBoolean("light_background", false);
+
+        if (light) {
+            drawable.setColors(new int[]{
+                    Color.argb(210, 255, 255, 255),
+                    Color.argb(172, 238, 242, 248)
+            });
+            drawable.setOrientation(GradientDrawable.Orientation.TL_BR);
+            drawable.setStroke(dp(1), Color.argb(150, 255, 255, 255));
+        } else {
+            int alphaTop = wallpaperUri != null ? 178 : 198;
+            int alphaBottom = wallpaperUri != null ? 118 : 158;
+            drawable.setColors(new int[]{
+                    Color.argb(alphaTop, 82, 90, 112),
+                    Color.argb(alphaBottom, 20, 27, 43)
+            });
+            drawable.setOrientation(GradientDrawable.Orientation.TL_BR);
+            drawable.setStroke(dp(1), Color.argb(62, 255, 255, 255));
         }
+        drawable.setGradientType(GradientDrawable.LINEAR_GRADIENT);
         return drawable;
     }
 
@@ -272,7 +285,12 @@ public class MainActivity extends Activity {
     private void createBase(String title) {
         FrameLayout root = new FrameLayout(this);
         rootLayout = root;
-        root.setBackgroundColor(background);
+        GradientDrawable backdrop = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                prefs.getBoolean("light_background", false)
+                        ? new int[]{Color.rgb(246, 249, 255), Color.rgb(220, 228, 240)}
+                        : new int[]{Color.rgb(18, 24, 38), Color.rgb(7, 10, 18)});
+        root.setBackground(backdrop);
 
         wallpaperView = new ImageView(this);
         wallpaperView.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -362,13 +380,15 @@ public class MainActivity extends Activity {
         topBar.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
         TextView settings = text("⚙", 22, textColor(), true);
         settings.setGravity(Gravity.CENTER);
-        settings.setBackground(rounded(cardColor, 24));
-        settings.setPadding(dp(12), dp(7), dp(12), dp(7));
+        settings.setBackground(rounded(cardColor, 22));
+        settings.setPadding(dp(10), dp(8), dp(10), dp(8));
+        settings.setElevation(dp(5));
         settings.setOnClickListener(v -> showSettings());
         TextView foldersButton = text("▦", 21, textColor(), true);
         foldersButton.setGravity(Gravity.CENTER);
-        foldersButton.setBackground(rounded(cardColor, 24));
-        foldersButton.setPadding(dp(12), dp(7), dp(12), dp(7));
+        foldersButton.setBackground(rounded(cardColor, 22));
+        foldersButton.setPadding(dp(10), dp(8), dp(10), dp(8));
+        foldersButton.setElevation(dp(5));
         foldersButton.setContentDescription("إنشاء مجلد تطبيقات");
         foldersButton.setOnClickListener(v -> showCreateFolderDialog());
         LinearLayout.LayoutParams foldersButtonParams =
@@ -383,15 +403,19 @@ public class MainActivity extends Activity {
         LinearLayout widget = vertical();
         widget.setPadding(dp(18), dp(15), dp(18), dp(17));
         widget.setBackground(rounded(cardColor, 25));
+        widget.setElevation(dp(10));
+        widget.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
+        widget.setClipToOutline(true);
         TextView date = text(new SimpleDateFormat("EEEE، d MMMM", new Locale("ar"))
                 .format(new Date()), 14, secondaryTextColor(), true);
         dateView = date;
         date.setGravity(Gravity.CENTER);
         widget.addView(date);
 
-        clockView = text("--:--", Math.min(clockSize + 8, 78), textColor(), true);
+        clockView = text("--:--", Math.min(clockSize + 10, 82), textColor(), true);
         clockView.setGravity(Gravity.CENTER);
         clockView.setPadding(0, dp(2), 0, dp(1));
+        clockView.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
         widget.addView(clockView);
 
         TextView subtitle = text("مساحتك. بطريقتك.", 12, accent, false);
@@ -401,10 +425,11 @@ public class MainActivity extends Activity {
 
         // Clean home screen: use folders instead of listing every installed app.
         addSpace(content, 14);
-        TextView library = text("⌕   فتح مكتبة التطبيقات", 15, textColor(), true);
+        TextView library = text("⌕   البحث في التطبيقات", 15, textColor(), false);
         library.setGravity(Gravity.CENTER);
-        library.setPadding(dp(16), dp(15), dp(16), dp(15));
-        library.setBackground(rounded(cardColor, 20));
+        library.setPadding(dp(16), dp(13), dp(16), dp(13));
+        library.setBackground(rounded(cardColor, 22));
+        library.setElevation(dp(6));
         library.setOnClickListener(v -> {
             currentQuery = "";
             showApps();
@@ -691,9 +716,11 @@ public class MainActivity extends Activity {
         if (rootLayout == null || allApps.isEmpty()) return;
         LinearLayout dock = horizontal();
         dock.setGravity(Gravity.CENTER);
-        dock.setPadding(dp(8), dp(9), dp(8), dp(9));
+        dock.setPadding(dp(10), dp(8), dp(10), dp(8));
         dock.setBackground(rounded(cardColor, 30));
-        dock.setElevation(dp(12));
+        dock.setElevation(dp(18));
+        dock.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
+        dock.setClipToOutline(true);
 
         List<AppItem> dockApps = chooseDockApps();
         for (AppItem app : dockApps) {
@@ -1283,7 +1310,7 @@ public class MainActivity extends Activity {
                     if (android.os.Build.VERSION.SDK_INT >= 31) {
                         wallpaperView.setRenderEffect(
                                 android.graphics.RenderEffect.createBlurEffect(
-                                        dp(10), dp(10),
+                                        dp(16), dp(16),
                                         android.graphics.Shader.TileMode.CLAMP));
                     }
                     return;
